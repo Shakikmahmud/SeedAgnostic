@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block content %}
+<span class="eyebrow">LAYOUT CALIBRATION</span><h1>Keep every position aligned</h1>
+<p>Automatic panel detection searches the whole image. Select a box only for tray-number OCR or a fixed regular grid.</p>
+<section class="card">
+<div class="button-row"><button id="id-tool">Select tray ID box</button><button id="no-id">Tray number is outside the photo</button><button id="grid-tool">Select fixed-grid box</button><button id="reset">Clear unfinished selection</button></div>
+<p id="instruction">Automatic mode uses the whole image; a fixed-grid box is not needed.</p>
+<div class="calibration-wrap"><canvas id="canvas"></canvas></div>
+<div class="calibration-legend"><span>Green: tray ID box</span><span id="grid-legend">Orange: fixed-grid region (used only in fixed-grid mode)</span></div>
+<div class="two-column"><label>Position method<select id="layout-mode"><option value="auto_dark_paper">Detect the separate black paper panels</option><option value="auto_dark_cells">Detect uniform dark cells</option><option value="fixed_grid">Use a calibrated regular grid</option></select></label>
+<div id="occupancy-settings" class="two-column"><label>Cell width / spacing<input id="occupancy-x" type="number" min="0.1" max="1" step="0.01" value="{{ layout.cell_occupancy[0] }}"></label><label>Cell height / spacing<input id="occupancy-y" type="number" min="0.1" max="1" step="0.01" value="{{ layout.cell_occupancy[1] }}"></label></div></div>
+<p class="small">For a fixed grid, select the outside edge of the top-left cell through the outside edge of the bottom-right cell. The cells must be evenly spaced. Their width/spacing and height/spacing describe how much of each grid interval is the dark cell.</p>
+<div class="button-row"><button id="save" class="primary">Save calibration</button><a href="/" class="button">Back to capture console</a></div><p id="message" role="status"></p>
+<div class="note">After saving, repeat processing on this image and inspect the position overlay. Perspective correction is available through the four board corners in config.json; keep the camera directly overhead for the first setup.</div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+'use strict';
+const settings={{ layout|tojson }},canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d'),image=new Image();
+let tool=null,first=null,loaded=false;const selection={tray_id_roi:settings.tray_id_roi,fixed_grid_roi:settings.fixed_grid_roi};
+const mode=document.getElementById('layout-mode');mode.value=settings.mode;
+image.onload=()=>{canvas.width=image.width;canvas.height=image.height;loaded=true;draw();};image.src='/alignment-image/{{ capture_id }}';
+image.onerror=()=>document.getElementById('message').textContent='No rectified image is available yet. Import a valid image and try again.';
+function draw(){if(!loaded)return;ctx.drawImage(image,0,0);for(const [key,roi]of Object.entries(selection)){if(!roi||(key==='fixed_grid_roi'&&mode.value!=='fixed_grid'))continue;ctx.strokeStyle=key==='tray_id_roi'?'#16a34a':'#f59e0b';ctx.lineWidth=4;ctx.strokeRect(roi[0]*canvas.width,roi[1]*canvas.height,(roi[2]-roi[0])*canvas.width,(roi[3]-roi[1])*canvas.height);}}
+function syncMode(){const fixed=mode.value==='fixed_grid';document.getElementById('grid-tool').disabled=!fixed;document.getElementById('occupancy-settings').hidden=!fixed;document.getElementById('grid-legend').hidden=!fixed;for(const id of ['occupancy-x','occupancy-y'])document.getElementById(id).disabled=!fixed;tool=null;first=null;draw();document.getElementById('instruction').textContent=fixed?'Select the outside edges of all 24 panels, from the top-left panel to the bottom-right panel.':'Automatic mode searches the whole image. No orange box or cell-spacing settings are used.';}
+canvas.onclick=e=>{if(!tool)return;const box=canvas.getBoundingClientRect(),point=[(e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height];if(!first){first=point;document.getElementById('instruction').textContent='Now click the bottom-right corner.';return;}selection[tool]=[Math.min(first[0],point[0]),Math.min(first[1],point[1]),Math.max(first[0],point[0]),Math.max(first[1],point[1])];first=null;draw();document.getElementById('instruction').textContent='Region selected. Save the calibration or choose another box.';};
+document.getElementById('id-tool').onclick=()=>{tool='tray_id_roi';first=null;document.getElementById('instruction').textContent='Click the top-left then bottom-right of the printed tray number.';};
+document.getElementById('no-id').onclick=()=>{selection.tray_id_roi=null;first=null;draw();document.getElementById('instruction').textContent='Tray OCR disabled. Enter the actual tray number in the capture form.';};
+document.getElementById('grid-tool').onclick=()=>{if(mode.value!=='fixed_grid')return;tool='fixed_grid_roi';first=null;document.getElementById('instruction').textContent='Click just outside the top-left panel, then just outside the bottom-right panel. Include all rows and columns.';};
+document.getElementById('reset').onclick=()=>{first=null;draw();};
+document.getElementById('save').onclick=async()=>{const payload={tray_id_roi:selection.tray_id_roi,mode:mode.value};if(mode.value==='fixed_grid'){if(!selection.fixed_grid_roi){document.getElementById('message').textContent='Select the outside edges of all 24 panels first.';return;}payload.fixed_grid_roi=selection.fixed_grid_roi;payload.cell_occupancy=[Number(document.getElementById('occupancy-x').value),Number(document.getElementById('occupancy-y').value)];}try{const response=await fetch('/api/layout',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify(payload)});const value=await response.json();if(!response.ok)throw Error(value.error);document.getElementById('message').textContent='Saved. Return to the console and repeat processing on this image.';}catch(e){document.getElementById('message').textContent=e.message;}};
+mode.onchange=syncMode;syncMode();
+</script>
+{% endblock %}

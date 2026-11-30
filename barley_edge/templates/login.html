@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card narrow">
+  <span class="eyebrow">RASPBERRY PI CONSOLE</span><h1>Start a capture session</h1>
+  <p>Enter the local access code shown in the Raspberry Pi terminal.</p>
+  {% if error %}<p class="notice error">{{ error }}</p>{% endif %}
+  <form method="post"><label>Access code<input id="access-code" type="password" name="code" required autofocus autocomplete="one-time-code" autocapitalize="off" spellcheck="false"></label>
+  <label class="check"><input type="checkbox" onchange="document.getElementById('access-code').type=this.checked?'text':'password'">Show access code</label>
+  <button class="primary">Open console</button></form>
+</section>
+{% endblock %}

@@ -1,0 +1,101 @@
+{
+  "experiment_id": "experiment-01",
+  "data_dir": "/dev/shm/barley-edge",
+  "local_storage": {
+    "mode": "ram",
+    "max_cache_mb": 256,
+    "minimum_free_mb": 64,
+    "delete_images_after_verified_upload": true
+  },
+  "rows": 4,
+  "columns": 6,
+  "camera": {
+    "backend": "usb",
+    "engine": "fswebcam",
+    "pixel_format": "YUYV",
+    "fps": 5,
+    "delay_seconds": 3,
+    "skip_frames": 10,
+    "camera_index": 0,
+    "settle_ms": 2000,
+    "device": "/dev/video0",
+    "width": 1920,
+    "height": 1080,
+    "warmup_frames": 12,
+    "timeout_seconds": 25
+  },
+  "layout": {
+    "profile": "compact-4x6-hourly-v1",
+    "mode": "auto_dark_paper",
+    "tray_id_roi": null,
+    "perspective_points": null,
+    "rectified_size": [
+      1920,
+      1080
+    ],
+    "fixed_grid_roi": [
+      0.32,
+      0.2,
+      0.81,
+      0.86
+    ],
+    "cell_occupancy": [
+      0.85,
+      0.79
+    ],
+    "dark_threshold": 45,
+    "cell_border_inset": 1,
+    "min_cell_area_fraction": 0.002,
+    "max_cell_area_fraction": 0.05,
+    "min_panel_fill": 0.7,
+    "rotation_degrees": 180,
+    "column_label_height_fraction": 1.4,
+    "row_label_width_fraction": 1.4,
+    "panel_convex_hull": true,
+    "panel_crop_margin_px": 4,
+    "support_erosion_pixels": 0
+  },
+  "ocr": {
+    "command": "tesseract",
+    "min_confidence": 65,
+    "dark_ink_threshold": 110,
+    "isolate_digit_component": true,
+    "tray_id_pattern": "[0-9]{1,6}",
+    "timeout_seconds": 8,
+    "row_digit_alignment": "center"
+  },
+  "segmentation": {
+    "method": "dark_paper_grabcut_v2",
+    "grabcut_iterations": 2,
+    "strong_lightness": 75,
+    "weak_lightness": 30,
+    "seed_yellow_signal": 16,
+    "min_signal": 20,
+    "noise_multiplier": 5.0,
+    "min_component_pixels": 6,
+    "fill_holes_up_to_pixels": 80,
+    "max_foreground_fraction": 0.55,
+    "foreground_extension_px": 4
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8080
+  },
+  "supabase": {
+    "url": "",
+    "bucket": "barley-seed",
+    "secret_key_file": "~/barley-secrets/supabase.key",
+    "upload_workers": 3
+  },
+  "demo": {
+    "image": "examples/final_tray.png"
+  },
+  "naming": {
+    "mode": "manual_time",
+    "day": 1,
+    "interval_hours": 1,
+    "time_zone": "Europe/London",
+    "manual_tray_id": true
+  },
+  "reported_seed_spacing_cm": 1.0
+}

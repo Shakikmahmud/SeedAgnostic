@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="intro"><div><span class="eyebrow">{{ config.experiment_id }}</span><h1>Every seed. Every observation.</h1>
+<p>Capture your tray, check each position and send the observation to Supabase.</p></div>
+<div class="counts"><strong>{{ config.rows }} × {{ config.columns }}</strong><span>tray positions</span></div></section>
+<div class="two-column">
+<section class="card"><h2>Acquire an image</h2><p>Keep the whole tray and its printed labels in view.</p>
+  <form id="acquire-form">
+  <label>Tray number<input name="tray_id" inputmode="numeric" pattern="[0-9]{1,6}" placeholder="Enter the actual tray number, e.g. 101" {% if config.naming.get('mode') == 'manual_time' %}required{% endif %}></label>
+  <div class="two-column"><label>Experiment day<input name="day" type="number" min="1" max="10000" value="{{ config.naming.day }}" required></label>
+  {% if config.naming.get('mode') == 'manual_time' %}<label>Capture date<input name="capture_date" type="date" value="{{ today }}" required></label></div>
+  <div class="two-column"><label>Hour (HH.MM)<input name="capture_time" type="text" inputmode="decimal" placeholder="07.27" pattern="([01][0-9]|2[0-3])(\.[0-5][0-9]|:[0-5][0-9](:[0-5][0-9])?)" title="Enter 07.27 for 07:27 using the 24-hour clock. HH:MM is also accepted." autocomplete="off" required></label>
+  <label>Rotate image clockwise<select name="rotation_degrees">{% for angle in [0,90,180,270] %}<option value="{{ angle }}" {% if config.layout.get('rotation_degrees',0) == angle %}selected{% endif %}>{{ angle }}°</option>{% endfor %}</select></label></div>
+  <p class="small">07.27 means 07:27 — 27 minutes past 7. For the evening, enter 19.27. Time zone: {{ config.naming.get('time_zone','Europe/London') }}. After rotation, row 1 and column 1 must be at the top-left. Enter the capture time for each observation.</p>
+  <p id="filename-preview" class="small">Example at 07.27: 101_1x1_Day1_072700.png · Whole tray: 101_Day1_072700.png.</p>
+  {% else %}<label>Legacy capture number<select name="capture_number">{% for number in [1,2,3,4] %}<option value="{{ number }}">{{ number }}</option>{% endfor %}</select></label></div><p class="notice warning">This configuration uses the previous capture-slot format. Set naming.mode to manual_time in config.json to enter clock times.</p>{% endif %}
+  <div class="button-row"><button type="button" class="primary acquire" data-mode="camera">{% if config.camera.get('backend','usb') == 'pi' %}Capture from Pi Camera{% else %}Capture from webcam{% endif %}</button>
+    <button type="button" class="acquire" data-mode="demo">Test supplied tray photo</button></div>
+  <details><summary>Import an existing tray image</summary>
+    <label>Image<input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label>
+    <p class="small">Use the observation's date and time above when importing a photo. The supplied example also uses your entered labels and a separate demo folder.</p>
+    <button type="button" class="acquire" data-mode="imported_image">Process selected image</button>
+  </details></form>
+  <p class="small">{% if config.camera.get('backend','usb') == 'pi' %}Pi Camera: CSI camera {{ config.camera.get('camera_index',0) }}{% else %}Webcam: {{ config.camera.device }}{% endif %} · Requested {{ config.camera.width }} × {{ config.camera.height }}.<br>Start each acquisition manually.</p>
+  <p id="buffer-state" class="small">Temporary {{ config.local_storage.mode }} buffer · {{ config.local_storage.max_cache_mb }} MB limit. Images are cleared after verified upload.</p>
+</section>
+<section class="card"><h2>Observation history</h2><p>Each capture has its own timestamp and permanent seed positions.</p><div id="history" class="history"><p class="muted">Loading observations…</p></div></section>
+</div>
+<p id="notice" class="notice hidden" role="status" aria-live="polite"></p>
+<section id="result" class="hidden">
+  <div class="section-heading"><div><span class="eyebrow">CURRENT OBSERVATION</span><h2 id="result-title"></h2><p id="result-time" class="small"></p></div><span id="result-state" class="pill"></span></div>
+  <div id="warnings"></div>
+  <div class="two-column"><section class="card"><h3>Position check</h3><a id="overlay-link" target="_blank" rel="noopener"><img id="overlay" class="tray-preview" alt="Tray with detected row and column positions"></a>
+    <div class="button-row"><a id="full-tray-link" class="button" target="_blank" rel="noopener">Whole tray PNG</a><a id="aligned-tray-link" class="button" target="_blank" rel="noopener">Aligned tray PNG</a><a id="calibrate-link" class="button">Calibrate layout</a><a id="manifest-link" class="button" target="_blank" rel="noopener">Metadata JSON</a><a id="csv-link" class="button">Seed index CSV</a></div>
+    <details><summary>OCR readings</summary><div id="ocr-readings"></div></details>
+  </section>
+  <section class="card"><h3>Review and upload</h3><p id="review-summary"></p>
+    <label class="check"><input id="confirmed" type="checkbox">I checked the tray number, day, capture date/time, orientation and masks.</label>
+    <button id="upload-button" class="primary" disabled>Upload to Supabase</button><p id="cloud-state" class="small"></p>
+    <details><summary>Correct the tray ID or repeat processing</summary><label>Correct printed tray ID<input id="corrected-tray" inputmode="numeric" pattern="[0-9]{1,6}"></label>
+    <label class="check"><input id="reprocess-rotation" type="checkbox">Also apply the image rotation currently selected above.</label>
+    <button id="reprocess">Process this image again</button><p class="small">This reuses the source photo. Correct pending records here; do not reuse an old photo as a new biological timepoint. Uploaded filenames cannot be overwritten.</p></details>
+    <div class="note">The masks describe visible foreground. Germination labels and CNN predictions will be added in the next phase.</div>
+  </section></div>
+  <div class="section-heading"><h2>Individual seeds</h2><label class="inline">Show<select id="image-mode"><option value="masked_rgb">Segmented colour</option><option value="binary_mask">Binary masks</option><option value="crop">Original crops</option></select></label></div>
+  <div id="seed-grid" class="seed-grid"></div>
+</section>
+<section id="failed" class="card hidden"><h2>Adjust and process again</h2><p>The source image is in the temporary buffer. In RAM mode it is lost if the Pi loses power.</p>
+<div class="button-row"><a id="failed-layout" class="button">Calibrate layout</a><button id="failed-reprocess">Retry with the tray number and rotation above</button></div></section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='app.js',v=app_version) }}"></script>{% endblock %}
