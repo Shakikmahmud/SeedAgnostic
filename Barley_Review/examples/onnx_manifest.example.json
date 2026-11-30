@@ -1,0 +1,12 @@
+{
+  "format": "barley-review-model/1",
+  "adapter": "onnx_image_v1",
+  "name": "Our own-data barley CNN",
+  "training_origin": "own_reviewed_data",
+  "pretrained_weights": false,
+  "classes": ["not_germinated", "in_progress", "germinated"],
+  "input": {"width": 224, "height": 224, "layout": "NCHW", "mean": [0, 0, 0], "std": [1, 1, 1]},
+  "state_output": {"name": "state_logits", "type": "logits"},
+  "confidence": {"calibrated": false},
+  "limitations": "TEMPLATE ONLY: replace metadata and output names to match your actual trained model."
+}
